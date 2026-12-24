@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Latin Roots 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans">
+  <div class="min-h-screen flex">
+    <!-- Sidebar oscuro -->
+    <aside class="w-60 bg-slate-950 text-slate-200 p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-2 mb-8">
+          <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center font-bold text-slate-950">LR</div>
+          <div>
+            <p class="font-bold text-sm leading-tight">Latin Roots</p>
+            <p class="text-[11px] text-slate-400">Financiero 2027</p>
+          </div>
+        </div>
+        <nav class="space-y-1 text-sm">
+          <button onclick="setFilter('todos')" class="w-full text-left px-3 py-2 rounded-lg bg-amber-500/15 text-amber-400 font-medium">Resumen</button>
+          <button onclick="setFilter('rentable')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Sí dejan dinero</button>
+          <button onclick="setFilter('riesgo')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Margen bajo / Pérdida</button>
+        </nav>
+      </div>
+      <div class="text-[11px] text-slate-500">
+        <p id="statusText">Modo: Datos de ejemplo</p>
+        <p id="syncTime" class="mt-1">Sin sincronizar</p>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 p-6 overflow-x-auto">
+      <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight">Dashboard de Rentabilidad 2027</h1>
+          <p class="text-sm text-slate-500">Cursos, Eventos Sociales, Talleres y Full Access (MXN)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="monthSelect" onchange="renderDashboard()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="Enero 2027">Enero 2027</option>
+            <option value="Febrero 2027">Febrero 2027</option>
+            <option value="Marzo 2027">Marzo 2027</option>
+          </select>
+          <button onclick="loadFromSheets()" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800">
+            Actualizar desde Sheets
+          </button>
+        </div>
+      </header>
+
+      <!-- KPIs -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-slate-500">Ingresos Totales</p>
+          <p id="kpiIngresos" class="text-2xl font-bold mt-1">$0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-slate-500">Egresos (Maestros + Pauta + Staff)</p>
+          <p id="kpiEgresos" class="text-2xl font-bold mt-1 text-rose-600">$0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-slate-500">Utilidad Neta</p>
+          <p id="kpiUtilidad" class="text-2xl font-bold mt-1 text-emerald-600">$0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <p class="text-xs text-slate-500">Margen Promedio</p>
+          <p id="kpiMargen" class="text-2xl font-bold mt-1">0%</p>
+        </div>
+      </section>
+
+      <!-- Gráficas -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 lg:col-span-2">
+          <h2 class="font-semibold text-sm mb-3">Ingresos vs. Utilidad por concepto</h2>
+          <canvas id="barChart" height="110"></canvas>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200">
+          <h2 class="font-semibold text-sm mb-3">Ingresos por categoría</h2>
+          <canvas id="donutChart" height="180"></canvas>
+        </div>
+      </section>
+
+      <!-- Tabla con semáforo -->
+      <section class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="font-semibold text-sm">Rentabilidad por curso / evento / taller</h2>
+          <span class="text-xs text-slate-500">Verde: margen ≥ 25% · Amarillo: 0–24% · Rojo: pérdida</span>
+        </div>
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Concepto</th>
+              <th class="px-4 py-3">Categoría</th>
+              <th class="px-4 py-3 text-right">Ingreso</th>
+              <th class="px-4 py-3 text-right">Maestro/Costo</th>
+              <th class="px-4 py-3 text-right">Flyer/Pauta</th>
+              <th class="px-4 py-3 text-right">Utilidad</th>
+              <th class="px-4 py-3 text-right">Margen</th>
+              <th class="px-4 py-3">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Pega aquí tu URL de Google Apps Script cuando la publiques:
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwzIfDp6yAnO8UkKLr8b6x8r9JdmDI76xUkYoTNj3JxUAnprhmMi1uZh0Hd5gFH4YGh/exec"; // Ej: "https://script.google.com/macros/s/XXXX/exec?token=LatinRoots2027%23"
+
+    let currentFilter = "todos";
+    let barChartInstance = null;
+    let donutChartInstance = null;
+
+    // Datos de ejemplo (MXN) para probar el diseño antes de conectar Sheets
+    const sampleData = [
+      { nombre: "Salsa Principiantes Lun/Mié", categoria: "Cursos", ingreso: 18500, costo: 6500, pauta: 1800 },
+      { nombre: "Bachata Sensual Mar/Jue", categoria: "Cursos", ingreso: 14200, costo: 6000, pauta: 2200 },
+      { nombre: "Cumbia Norteña Sábado", categoria: "Cursos", ingreso: 4800, costo: 4200, pauta: 1500 },
+      { nombre: "Social Viernes de Enero", categoria: "Eventos Sociales", ingreso: 22000, costo: 8500, pauta: 2000 },
+      { nombre: "Taller Musicalidad", categoria: "Talleres", ingreso: 9600, costo: 4500, pauta: 1200 },
+      { nombre: "Full Access (38 alumnos)", categoria: "Full Access", ingreso: 30400, costo: 9000, pauta: 2500 }
+    ];
+
+    let activeRows = [...sampleData];
+
+    const mxn = (n) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      renderDashboard();
+    }
+
+    async function loadFromSheets() {
+  if (!APPS_SCRIPT_URL) return;
+
+  const statusEl = document.getElementById("statusText");
+  const syncEl = document.getElementById("syncTime");
+  const selectedMonth = document.getElementById("monthSelect").value;
+
+  const num = (v) => {
+    const n = Number(String(v ?? "").replace(/[^0-9.-]+/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  try {
+    statusEl.textContent = "Conectando...";
+    const res = await fetch(APPS_SCRIPT_URL);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    const monthObj = (data.months || []).find((m) => m.name === selectedMonth) || (data.months || [])[0];
+    const rows = (monthObj && monthObj.rows) || [];
+
+    let section = "";
+    const parsed = [];
+
+    for (const r of rows) {
+      const first = String(r[0] || "").trim();
+
+      if (first.startsWith("1. FINANZAS DE CURSOS")) { section = "Cursos"; continue; }
+      if (first.startsWith("2. EVENTOS SOCIALES")) { section = "Eventos Sociales"; continue; }
+      if (first.startsWith("3. TALLERES ESPECIALES")) { section = "Talleres"; continue; }
+      if (first.startsWith("4. FULL ACCESS")) { section = "Full Access"; continue; }
+      if (first === "SUBTOTALES" || first === "Día" || first === "Fecha" || first === "No.") continue;
+
+      if (section === "Cursos") {
+        const concepto = String(r[2] || "").trim();
+        if (!concepto) continue;
+        const ingreso = num(r[10]); // Total Cobrado con IVA
+        const costo = num(r[14]) + num(r[15]) + num(r[16]) + num(r[17]); // Salón + Pub 1-3
+        const pauta = num(r[13]); // Flyer
+        parsed.push({ nombre: concepto, categoria: "Cursos", ingreso, costo, pauta });
+      } else if (section === "Eventos Sociales") {
+        const evento = String(r[2] || "").trim();
+        if (!evento) continue;
+        const ingreso = num(r[9]); // Total Cobrado con IVA
+        const costo = num(r[11]) + num(r[12]) + num(r[14]); // Limpieza + Insumos + Otros
+        const pauta = num(r[13]); // Publicidad
+        parsed.push({ nombre: evento, categoria: "Eventos Sociales", ingreso, costo, pauta });
+      } else if (section === "Talleres") {
+        const taller = String(r[2] || "").trim();
+        if (!taller) continue;
+        const ingreso = num(r[11]); // Total Cobrado con IVA
+        const costo = num(r[13]) + num(r[15]) + num(r[16]); // Salón + Pub + Viáticos
+        const pauta = num(r[14]); // Flyer
+        parsed.push({ nombre: taller, categoria: "Talleres", ingreso, costo, pauta });
+      } else if (section === "Full Access") {
+        const alumno = String(r[1] || "").trim();
+        if (!alumno || alumno === "Alumno") continue;
+        const ingreso = num(r[8]); // Total Pagado
+        parsed.push({ nombre: `Full Access: ${alumno}`, categoria: "Full Access", ingreso, costo: 0, pauta: 0 });
+      }
+    }
+
+    if (parsed.length > 0) {
+      activeRows = parsed;
+      renderDashboard();
+      statusEl.textContent = "Conectado a Sheets";
+    } else {
+      statusEl.textContent = "Conectado (sin capturas aún)";
+    }
+    syncEl.textContent = "Act: " + new Date().toLocaleTimeString("es-MX");
+  } catch (err) {
+    statusEl.textContent = "Error al conectar";
+    alert("No se pudo leer Sheets: " + err.message);
+  }
+}
+    function renderDashboard() {
+      const processed = activeRows.map(r => {
+        const utilidad = r.ingreso - r.costo - r.pauta;
+        const margen = r.ingreso > 0 ? (utilidad / r.ingreso) * 100 : 0;
+        let estado = "Rentable";
+        let badge = "bg-emerald-100 text-emerald-700";
+        if (utilidad < 0) {
+          estado = "Pérdida";
+          badge = "bg-rose-100 text-rose-700";
+        } else if (margen < 25) {
+          estado = "Margen bajo";
+          badge = "bg-amber-100 text-amber-700";
+        }
+        return { ...r, utilidad, margen, estado, badge };
+      });
+
+      const filtered = processed.filter(r => {
+        if (currentFilter === "rentable") return r.utilidad >= 0 && r.margen >= 25;
+        if (currentFilter === "riesgo") return r.utilidad < 0 || r.margen < 25;
+        return true;
+      });
+
+      // KPIs sobre el total
+      const totalIng = processed.reduce((a, b) => a + b.ingreso, 0);
+      const totalEgr = processed.reduce((a, b) => a + b.costo + b.pauta, 0);
+      const totalUti = totalIng - totalEgr;
+      const avgMar = totalIng > 0 ? (totalUti / totalIng) * 100 : 0;
+
+      document.getElementById("kpiIngresos").textContent = mxn(totalIng);
+      document.getElementById("kpiEgresos").textContent = mxn(totalEgr);
+      document.getElementById("kpiUtilidad").textContent = mxn(totalUti);
+      document.getElementById("kpiMargen").textContent = avgMar.toFixed(1) + "%";
+
+      // Tabla
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-medium">${r.nombre}</td>
+          <td class="px-4 py-3 text-slate-500">${r.categoria}</td>
+          <td class="px-4 py-3 text-right">${mxn(r.ingreso)}</td>
+          <td class="px-4 py-3 text-right text-slate-600">${mxn(r.costo)}</td>
+          <td class="px-4 py-3 text-right text-slate-600">${mxn(r.pauta)}</td>
+          <td class="px-4 py-3 text-right font-semibold ${r.utilidad < 0 ? 'text-rose-600' : 'text-emerald-600'}">${mxn(r.utilidad)}</td>
+          <td class="px-4 py-3 text-right">${r.margen.toFixed(1)}%</td>
+          <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-medium ${r.badge}">${r.estado}</span></td>
+        </tr>
+      `).join("");
+
+      // Gráfica de barras
+      const ctxBar = document.getElementById("barChart").getContext("2d");
+      if (barChartInstance) barChartInstance.destroy();
+      barChartInstance = new Chart(ctxBar, {
+        type: "bar",
+        data: {
+          labels: processed.map(r => r.nombre.split(" ").slice(0, 2).join(" ")),
+          datasets: [
+            { label: "Ingreso", data: processed.map(r => r.ingreso), backgroundColor: "#0f172a", borderRadius: 6 },
+            { label: "Utilidad", data: processed.map(r => r.utilidad), backgroundColor: "#f59e0b", borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+      });
+
+      // Dona por categoría
+      const catTotals = {};
+      processed.forEach(r => { catTotals[r.categoria] = (catTotals[r.categoria] || 0) + r.ingreso; });
+      const ctxDonut = document.getElementById("donutChart").getContext("2d");
+      if (donutChartInstance) donutChartInstance.destroy();
+      donutChartInstance = new Chart(ctxDonut, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(catTotals),
+          datasets: [{
+            data: Object.values(catTotals),
+            backgroundColor: ["#f59e0b", "#0f172a", "#10b981", "#64748b"]
+          }]
+        },
+        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+      });
+    }
+
+    renderDashboard();
+  </script>
+</body>
+</html>
