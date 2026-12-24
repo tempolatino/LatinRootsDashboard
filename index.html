@@ -108,14 +108,12 @@
   </div>
 
   <script>
-    // Pega aquí tu URL de Google Apps Script cuando la publiques:
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzlOFZahMcpRHnNXgxgQtqCd4OawYi6sbMVaj_JIDiMw5rZlV6kZkUwRkvO792gIARd/exec?token=LatinRoots2027"; // Ej: "https://script.google.com/macros/s/XXXX/exec?token=LatinRoots2027%23"
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzlOFZahMcpRHnNXgxgQtqCd4OawYi6sbMVaj_JIDiMw5rZlV6kZkUwRkvO792gIARd/exec?token=LatinRoots2027";
 
     let currentFilter = "todos";
     let barChartInstance = null;
     let donutChartInstance = null;
 
-    // Datos de ejemplo (MXN) para probar el diseño antes de conectar Sheets
     const sampleData = [
       { nombre: "Salsa Principiantes Lun/Mié", categoria: "Cursos", ingreso: 18500, costo: 6500, pauta: 1800 },
       { nombre: "Bachata Sensual Mar/Jue", categoria: "Cursos", ingreso: 14200, costo: 6000, pauta: 2200 },
@@ -135,89 +133,91 @@
     }
 
     async function loadFromSheets() {
-  if (!APPS_SCRIPT_URL) return;
+      if (!APPS_SCRIPT_URL) return;
 
-  const statusEl = document.getElementById("statusText");
-  const syncEl = document.getElementById("syncTime");
-  const selectedMonth = document.getElementById("monthSelect").value;
+      const statusEl = document.getElementById("statusText");
+      const syncEl = document.getElementById("syncTime");
+      const selectedMonth = document.getElementById("monthSelect").value;
 
-  const num = (v) => {
-    const n = Number(String(v ?? "").replace(/[^0-9.-]+/g, ""));
-    return Number.isFinite(n) ? n : 0;
-  };
+      const num = (v) => {
+        const n = Number(String(v ?? "").replace(/[^0-9.-]+/g, ""));
+        return Number.isFinite(n) ? n : 0;
+      };
 
-  try {
-    statusEl.textContent = "Conectando...";
-    const res = await fetch(APPS_SCRIPT_URL);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
+      try {
+        statusEl.textContent = "Conectando...";
+        const res = await fetch(APPS_SCRIPT_URL);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
 
-    const monthObj = (data.months || []).find((m) => m.name === selectedMonth) || (data.months || [])[0];
-    const rows = (monthObj && monthObj.rows) || [];
+        const monthObj = (data.months || []).find((m) => m.name === selectedMonth) || (data.months || [])[0];
+        const rows = (monthObj && monthObj.rows) || [];
 
-    let section = "";
-    const parsed = [];
+        let section = "";
+        const parsed = [];
 
-    for (const r of rows) {
-      const first = String(r[0] || "").trim();
+        for (const r of rows) {
+          const first = String(r[0] || "").trim();
 
-      if (first.startsWith("1. FINANZAS DE CURSOS")) { section = "Cursos"; continue; }
-      if (first.startsWith("2. EVENTOS SOCIALES")) { section = "Eventos Sociales"; continue; }
-      if (first.startsWith("3. TALLERES ESPECIALES")) { section = "Talleres"; continue; }
-      if (first.startsWith("4. FULL ACCESS")) { section = "Full Access"; continue; }
-      if (first === "SUBTOTALES" || first === "Día" || first === "Fecha" || first === "No.") continue;
+          if (first.startsWith("1. FINANZAS DE CURSOS")) { section = "Cursos"; continue; }
+          if (first.startsWith("2. EVENTOS SOCIALES")) { section = "Eventos Sociales"; continue; }
+          if (first.startsWith("3. TALLERES ESPECIALES")) { section = "Talleres"; continue; }
+          if (first.startsWith("4. FULL ACCESS")) { section = "Full Access"; continue; }
+          if (first === "SUBTOTALES" || first === "Día" || first === "Fecha" || first === "No.") continue;
 
-      if (section === "Cursos") {
-        const concepto = String(r[2] || "").trim();
-        if (!concepto) continue;
-        const ingreso = num(r[10]); // Total Cobrado con IVA
-        const costo = num(r[14]) + num(r[15]) + num(r[16]) + num(r[17]); // Salón + Pub 1-3
-        const pauta = num(r[13]); // Flyer
-        parsed.push({ nombre: concepto, categoria: "Cursos", ingreso, costo, pauta });
-      } else if (section === "Eventos Sociales") {
-        const evento = String(r[2] || "").trim();
-        if (!evento) continue;
-        const ingreso = num(r[9]); // Total Cobrado con IVA
-        const costo = num(r[11]) + num(r[12]) + num(r[14]); // Limpieza + Insumos + Otros
-        const pauta = num(r[13]); // Publicidad
-        parsed.push({ nombre: evento, categoria: "Eventos Sociales", ingreso, costo, pauta });
-      } else if (section === "Talleres") {
-        const taller = String(r[2] || "").trim();
-        if (!taller) continue;
-        const ingreso = num(r[11]); // Total Cobrado con IVA
-        const costo = num(r[13]) + num(r[15]) + num(r[16]); // Salón + Pub + Viáticos
-        const pauta = num(r[14]); // Flyer
-        parsed.push({ nombre: taller, categoria: "Talleres", ingreso, costo, pauta });
-      } else if (section === "Full Access") {
-     const alumno = String(r[1] || "").trim();
-     const lower = alumno.toLowerCase();
-     if (
-       !alumno ||
-       lower === "alumno" ||
-       lower.includes("tabla") ||
-       lower.includes("base de cálculo") ||
-       lower.includes("suma de utilidades") ||
-       lower.includes("utilidad bruta") ||
-       lower.includes("total salarios")
-     ) continue;
-     const ingreso = num(r[8]); // Total Pagado
-     if (ingreso === 0) continue;
-     parsed.push({ nombre: `Full Access: ${alumno}`, categoria: "Full Access", ingreso, costo: 0, pauta: 0 });
-   }
+          if (section === "Cursos") {
+            const concepto = String(r[2] || "").trim();
+            if (!concepto) continue;
+            const ingreso = num(r[10]); // Total Cobrado con IVA
+            const costo = num(r[14]) + num(r[15]) + num(r[16]) + num(r[17]); // Salón + Pub 1-3
+            const pauta = num(r[13]); // Flyer
+            parsed.push({ nombre: concepto, categoria: "Cursos", ingreso, costo, pauta });
+          } else if (section === "Eventos Sociales") {
+            const evento = String(r[2] || "").trim();
+            if (!evento) continue;
+            const ingreso = num(r[9]); // Total Cobrado con IVA
+            const costo = num(r[11]) + num(r[12]) + num(r[14]); // Limpieza + Insumos + Otros
+            const pauta = num(r[13]); // Publicidad
+            parsed.push({ nombre: evento, categoria: "Eventos Sociales", ingreso, costo, pauta });
+          } else if (section === "Talleres") {
+            const taller = String(r[2] || "").trim();
+            if (!taller) continue;
+            const ingreso = num(r[11]); // Total Cobrado con IVA
+            const costo = num(r[13]) + num(r[15]) + num(r[16]); // Salón + Pub + Viáticos
+            const pauta = num(r[14]); // Flyer
+            parsed.push({ nombre: taller, categoria: "Talleres", ingreso, costo, pauta });
+          } else if (section === "Full Access") {
+            const alumno = String(r[1] || "").trim();
+            const lower = alumno.toLowerCase();
+            if (
+              !alumno ||
+              lower === "alumno" ||
+              lower.includes("tabla") ||
+              lower.includes("base de cálculo") ||
+              lower.includes("suma de utilidades") ||
+              lower.includes("utilidad bruta") ||
+              lower.includes("total salarios")
+            ) continue;
+            const ingreso = num(r[8]); // Total Pagado
+            if (ingreso === 0) continue;
+            parsed.push({ nombre: `Full Access: ${alumno}`, categoria: "Full Access", ingreso, costo: 0, pauta: 0 });
+          }
+        }
 
-    if (parsed.length > 0) {
-      activeRows = parsed;
-      renderDashboard();
-      statusEl.textContent = "Conectado a Sheets";
-    } else {
-      statusEl.textContent = "Conectado (sin capturas aún)";
+        if (parsed.length > 0) {
+          activeRows = parsed;
+          renderDashboard();
+          statusEl.textContent = "Conectado a Sheets";
+        } else {
+          statusEl.textContent = "Conectado (sin capturas aún)";
+        }
+        syncEl.textContent = "Act: " + new Date().toLocaleTimeString("es-MX");
+      } catch (err) {
+        statusEl.textContent = "Error al conectar";
+        alert("No se pudo leer Sheets: " + err.message);
+      }
     }
-    syncEl.textContent = "Act: " + new Date().toLocaleTimeString("es-MX");
-  } catch (err) {
-    statusEl.textContent = "Error al conectar";
-    alert("No se pudo leer Sheets: " + err.message);
-  }
-}
+
     function renderDashboard() {
       const processed = activeRows.map(r => {
         const utilidad = r.ingreso - r.costo - r.pauta;
@@ -240,7 +240,6 @@
         return true;
       });
 
-      // KPIs sobre el total
       const totalIng = processed.reduce((a, b) => a + b.ingreso, 0);
       const totalEgr = processed.reduce((a, b) => a + b.costo + b.pauta, 0);
       const totalUti = totalIng - totalEgr;
@@ -251,7 +250,6 @@
       document.getElementById("kpiUtilidad").textContent = mxn(totalUti);
       document.getElementById("kpiMargen").textContent = avgMar.toFixed(1) + "%";
 
-      // Tabla
       const tbody = document.getElementById("tableBody");
       tbody.innerHTML = filtered.map(r => `
         <tr class="hover:bg-slate-50">
@@ -266,7 +264,6 @@
         </tr>
       `).join("");
 
-      // Gráfica de barras
       const ctxBar = document.getElementById("barChart").getContext("2d");
       if (barChartInstance) barChartInstance.destroy();
       barChartInstance = new Chart(ctxBar, {
@@ -281,7 +278,6 @@
         options: { responsive: true, plugins: { legend: { position: "bottom" } } }
       });
 
-      // Dona por categoría
       const catTotals = {};
       processed.forEach(r => { catTotals[r.categoria] = (catTotals[r.categoria] || 0) + r.ingreso; });
       const ctxDonut = document.getElementById("donutChart").getContext("2d");
