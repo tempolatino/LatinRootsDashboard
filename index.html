@@ -189,12 +189,21 @@
         const pauta = num(r[14]); // Flyer
         parsed.push({ nombre: taller, categoria: "Talleres", ingreso, costo, pauta });
       } else if (section === "Full Access") {
-        const alumno = String(r[1] || "").trim();
-        if (!alumno || alumno === "Alumno") continue;
-        const ingreso = num(r[8]); // Total Pagado
-        parsed.push({ nombre: `Full Access: ${alumno}`, categoria: "Full Access", ingreso, costo: 0, pauta: 0 });
-      }
-    }
+     const alumno = String(r[1] || "").trim();
+     const lower = alumno.toLowerCase();
+     if (
+       !alumno ||
+       lower === "alumno" ||
+       lower.includes("tabla") ||
+       lower.includes("base de cálculo") ||
+       lower.includes("suma de utilidades") ||
+       lower.includes("utilidad bruta") ||
+       lower.includes("total salarios")
+     ) continue;
+     const ingreso = num(r[8]); // Total Pagado
+     if (ingreso === 0) continue;
+     parsed.push({ nombre: `Full Access: ${alumno}`, categoria: "Full Access", ingreso, costo: 0, pauta: 0 });
+   }
 
     if (parsed.length > 0) {
       activeRows = parsed;
